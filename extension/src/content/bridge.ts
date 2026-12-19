@@ -45,12 +45,6 @@ window.addEventListener('message', (event) => {
     chrome.runtime.sendMessage({ type: 'session:stop' }).catch(() => {});
   } else if (msg.type === 'stats:update') {
     chrome.runtime.sendMessage({ type: 'stats:update', stats: msg.stats }).catch(() => {});
-  } else if (msg.type === 'config:hud' && typeof msg.visible === 'boolean') {
-    chrome.storage.local.get([CONFIG_CHROME_STORAGE_KEY], (res) => {
-      const cfg = sanitizeConfig(res?.[CONFIG_CHROME_STORAGE_KEY] as Partial<XPlayConfig>);
-      cfg.showHud = msg.visible as boolean;
-      chrome.storage.local.set({ [CONFIG_CHROME_STORAGE_KEY]: cfg }).catch(() => {});
-    });
   }
 });
 

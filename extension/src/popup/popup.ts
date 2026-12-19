@@ -20,7 +20,6 @@ function bindInputs(): void {
     'preferDirectIce',
     'lowLatencyAudio',
     'preventBlurPause',
-    'showHud',
   ];
 
   for (const key of checkboxes) {

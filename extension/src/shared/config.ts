@@ -22,7 +22,7 @@ export const DEFAULT_CONFIG: XPlayConfig = {
   preventIdleDisconnect: true,
   videoSharpening: 'off',
   sharpness: 0.6,
-  showHud: true,
+  showHud: false,
   preferredCloudRegion: 'auto',
   companionEnabled: true,
 };
