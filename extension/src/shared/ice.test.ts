@@ -27,11 +27,23 @@ describe('ice utilities', () => {
       consoleAddrs: { '192.168.1.40': [9002, 5050] },
     });
 
-    expect(out[0].candidate).toContain('2a01:e0a:1::2 9002 typ host');
+    expect(out[0].candidate).toContain('192.168.1.40 9002 typ host');
     expect(typeof out[0].sdpMLineIndex).toBe('number');
     expect(out[0].sdpMLineIndex).toBe(0);
-    expect(out[1].candidate).toContain('192.168.1.40 9002 typ host');
+    expect(out[1].candidate).toContain('192.168.1.40 5050 typ host');
+    expect(out[2].candidate).toContain('2a01:e0a:1::2 9002 typ host');
     expect(out[out.length - 2].candidate).toContain('typ relay');
     expect(out[out.length - 1].candidate).toBe('a=end-of-candidates');
+  });
+
+  it('ranks private LAN IPv4 ahead of public IPv4 host candidates', () => {
+    const input = [
+      { candidate: 'a=candidate:1 1 UDP 200 82.231.175.192 9002 typ host' },
+      { candidate: 'a=candidate:2 1 UDP 100 192.168.1.40 9002 typ host' },
+      { candidate: 'a=end-of-candidates' },
+    ];
+    const out = optimizeIceCandidates(input, { preferIpv6: false, preferDirect: true });
+    expect(out[0].candidate).toContain('192.168.1.40 9002 typ host');
+    expect(out[1].candidate).toContain('82.231.175.192 9002 typ host');
   });
 });

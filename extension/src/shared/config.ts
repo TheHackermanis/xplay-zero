@@ -10,7 +10,7 @@ export const DEFAULT_CONFIG: XPlayConfig = {
   remotePlayQuality: 'hq_1080p',
   cloudQuality: 'native_max',
   codecProfile: 'high',
-  latencyMode: 'adaptive',
+  latencyMode: 'ultra',
   startBitrateMbps: 0,
   maxBitrateMbps: 0,
   preferIpv6: false,

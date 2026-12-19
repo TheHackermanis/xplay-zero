@@ -54,12 +54,17 @@ export function installWebRtcPatch(callbacks: WebRtcCallbacks): {
 
   let activePc: RTCPeerConnection | null = null;
   let statsTimer: number | null = null;
+  let clampTimer: number | null = null;
   const jitterCtrl = new AdaptiveJitterController(callbacks.getConfig().latencyMode);
 
   const stopMonitoring = () => {
     if (statsTimer !== null) {
       window.clearInterval(statsTimer);
       statsTimer = null;
+    }
+    if (clampTimer !== null) {
+      window.clearInterval(clampTimer);
+      clampTimer = null;
     }
     if (activePc) {
       activePc = null;
@@ -75,6 +80,12 @@ export function installWebRtcPatch(callbacks: WebRtcCallbacks): {
     applyReceiverTargets(pc, jitterCtrl.getTargetMs());
     console.info(`[XPlay Zero] Session monitoring started (jitterTarget=${jitterCtrl.getTargetMs()}ms)`);
     callbacks.onSessionState(true);
+
+    clampTimer = window.setInterval(() => {
+      if (activePc === pc && callbacks.getConfig().enabled) {
+        applyReceiverTargets(pc, jitterCtrl.getTargetMs());
+      }
+    }, 250);
 
     let prevBytes = 0;
     let prevTs = 0;

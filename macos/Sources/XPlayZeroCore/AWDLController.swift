@@ -109,6 +109,7 @@ public final class AWDLController: @unchecked Sendable {
         routeFd = fd
 
         let awdlIndex = if_nametoindex("awdl0")
+        let llwIndex = if_nametoindex("llw0")
         let source = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         source.setEventHandler { [weak self] in
             guard let self, self.suppressing else { return }
@@ -119,11 +120,12 @@ public final class AWDLController: @unchecked Sendable {
                 if bytesRead >= MemoryLayout<if_msghdr>.size {
                     buffer.withUnsafeBytes { rawPtr in
                         let hdr = rawPtr.load(as: if_msghdr.self)
-                        if Int32(hdr.ifm_type) == RTM_IFINFO &&
-                            UInt32(hdr.ifm_index) == awdlIndex &&
-                            (hdr.ifm_flags & IFF_UP) != 0 {
-                            if self.runIfconfig("awdl0", up: false) {
+                        if Int32(hdr.ifm_type) == RTM_IFINFO && (hdr.ifm_flags & IFF_UP) != 0 {
+                            let idx = UInt32(hdr.ifm_index)
+                            if idx == awdlIndex && self.runIfconfig("awdl0", up: false) {
                                 self.blocksCount += 1
+                            } else if idx == llwIndex {
+                                _ = self.runIfconfig("llw0", up: false)
                             }
                         }
                     }

@@ -115,8 +115,11 @@ describe('installFetchPatch', () => {
     const cfgJson = await cfgRes.json();
     const overrides = JSON.parse(cfgJson.clientStreamingConfigOverrides);
     expect(overrides.inputConfiguration.useUnreliableInput).toBe(true);
+    expect(overrides.inputConfiguration.pollGamepadsIntervalMs).toBe(4);
+    expect(overrides.inputConfiguration.offloadGamepadInputToWorker).toBe(false);
     expect(overrides.videoConfiguration.preferMainH264Profile).toBe(true);
-    expect(overrides.nqiConfiguration.consecutiveBadIntervalsForTrigger).toBe(20);
+    expect(overrides.nqiConfiguration.consecutiveBadIntervalsForTrigger).toBe(50);
+    expect(overrides.nqiConfiguration.pingMsBadThreshold).toBe(250);
 
     const iceRes = await window.fetch('https://xhome.gssv-play-prod.xboxlive.com/v5/sessions/home/id1/ice');
     expect(iceRes.headers.get('content-encoding')).toBeNull();

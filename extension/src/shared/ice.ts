@@ -50,6 +50,16 @@ interface ParsedCandidate {
   isHost: boolean;
 }
 
+function isPrivateLanIpv4(ip: string): boolean {
+  if (ip.startsWith('192.168.') || ip.startsWith('10.')) return true;
+  const m = /^172\.(\d+)\./.exec(ip);
+  if (m) {
+    const second = Number(m[1]);
+    return second >= 16 && second <= 31;
+  }
+  return false;
+}
+
 export function optimizeIceCandidates(
   candidates: IceCandidateEntry[],
   opts: {
@@ -112,6 +122,7 @@ export function optimizeIceCandidates(
     if (opts.preferDirect) {
       if (!c.isRelay) score += 100;
       if (c.isHost) score += 20;
+      if (isPrivateLanIpv4(c.ip)) score += 200;
     }
     if (opts.preferIpv6 && c.isIpv6) {
       score += 10;

@@ -112,7 +112,11 @@ public final class LocalBridgeServer: @unchecked Sendable {
             return
         }
 
-        let lines = raw.components(separatedBy: "\r\n")
+        let rawParts = raw.components(separatedBy: "\r\n\r\n")
+        let headerBlock = rawParts.first ?? raw
+        let bodyString = rawParts.count > 1 ? rawParts.dropFirst().joined(separator: "\r\n\r\n") : ""
+
+        let lines = headerBlock.components(separatedBy: "\r\n")
         guard let requestLine = lines.first else { return }
         let parts = requestLine.split(separator: " ")
         guard parts.count >= 2 else { return }
@@ -155,7 +159,14 @@ public final class LocalBridgeServer: @unchecked Sendable {
                 sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)
             }
         case ("POST", "/v1/session/heartbeat"):
-            controller.heartbeatSession()
+            var stats: StreamStatsPayload?
+            if let bodyData = bodyString.data(using: .utf8), !bodyData.isEmpty {
+                struct HeartbeatBody: Decodable {
+                    let stats: StreamStatsPayload?
+                }
+                stats = (try? JSONDecoder().decode(HeartbeatBody.self, from: bodyData))?.stats
+            }
+            controller.heartbeatSession(stats: stats)
             if let data = try? encoder.encode(controller.statusPayload()),
                let json = String(data: data, encoding: .utf8) {
                 sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)

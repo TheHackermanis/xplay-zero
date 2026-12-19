@@ -108,6 +108,14 @@ struct MenuBarPopoverView: View {
                     Text("127.0.0.1:47891 · \(store.status.sessionActive ? "Stream en cours" : "En écoute")")
                         .monospacedDigit()
                 }
+                if let st = store.status.streamStats {
+                    GridRow {
+                        Text("Flux WebRTC")
+                            .foregroundStyle(.secondary)
+                        Text(String(format: "%dx%d@%.0f · %.1f Mbps · RTT %.0fms · %@", st.width ?? 0, st.height ?? 0, st.fps ?? 0, st.bitrateMbps ?? 0, st.rttMs ?? 0, st.icePath ?? "DIRECT"))
+                            .monospacedDigit()
+                    }
+                }
             }
             .font(.subheadline)
 

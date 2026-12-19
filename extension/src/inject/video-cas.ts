@@ -42,7 +42,7 @@ fn fsMain(in: VertexOut) -> @location(0) vec4<f32> {
   let minRgb = min(c, min(min(n, s), min(w, e)));
   let maxRgb = max(c, max(max(n, s), max(w, e)));
   let rcpMax = 1.0 / max(maxRgb, vec3<f32>(0.0001));
-  var amp = clamp(min(minRgb, 2.0 - maxRgb) * rcpMax, vec3<f32>(0.0), vec3<f32>(1.0));
+  var amp = clamp(min(minRgb, 1.0 - maxRgb) * rcpMax, vec3<f32>(0.0), vec3<f32>(1.0));
   amp = 1.0 / max(sqrt(amp), vec3<f32>(0.0001));
 
   let peak = -1.0 / mix(8.0, 5.0, clamp(params.sharpness, 0.0, 1.0));

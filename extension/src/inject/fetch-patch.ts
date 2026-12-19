@@ -180,12 +180,15 @@ export function installFetchPatch(
           if (cfg.forceUnreliableInput) {
             overrides.inputConfiguration.useUnreliableInput = true;
           }
+          overrides.inputConfiguration.offloadGamepadInputToWorker = false;
+          overrides.inputConfiguration.pollGamepadsIntervalMs = 4;
           overrides.videoConfiguration = overrides.videoConfiguration || {};
           if (cfg.codecProfile === 'high' || cfg.codecProfile === 'main') {
             overrides.videoConfiguration.preferMainH264Profile = true;
           }
           overrides.nqiConfiguration = overrides.nqiConfiguration || {};
-          overrides.nqiConfiguration.consecutiveBadIntervalsForTrigger = 20;
+          overrides.nqiConfiguration.consecutiveBadIntervalsForTrigger = 50;
+          overrides.nqiConfiguration.pingMsBadThreshold = 250;
 
           body.clientStreamingConfigOverrides = JSON.stringify(overrides);
           return rebuildJsonResponse(response, body);

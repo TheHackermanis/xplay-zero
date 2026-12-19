@@ -66,9 +66,12 @@ function ensureHeartbeat(): void {
     }
     const cfg = await getConfig();
     if (cfg.companionEnabled) {
-      await postCompanion('/v1/session/heartbeat', { tabs: activeSessionTabs.size });
+      await postCompanion('/v1/session/heartbeat', {
+        tabs: activeSessionTabs.size,
+        stats: lastStats,
+      });
     }
-  }, 8000);
+  }, 2000);
 }
 
 async function handleSessionStart(tabId: number | undefined, mode: unknown): Promise<void> {

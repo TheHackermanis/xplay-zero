@@ -45,16 +45,16 @@ export class AdaptiveJitterController {
     const loss = Math.max(0, sample.packetLossPct);
     const jitter = Math.max(0, sample.jitterMs);
 
-    if (loss >= 2.0 || jitter >= 25) {
+    if (loss >= 3.5 || jitter >= 35) {
       this.cleanSeconds = 0;
-      this.currentTargetMs = 22;
+      this.currentTargetMs = 12;
       return this.currentTargetMs;
     }
 
-    if (loss >= 0.5 || jitter >= 12) {
+    if (loss >= 1.5 || jitter >= 20) {
       this.cleanSeconds = 0;
-      if (this.currentTargetMs < 10) {
-        this.currentTargetMs = 10;
+      if (this.currentTargetMs < 6) {
+        this.currentTargetMs = 6;
       }
       return this.currentTargetMs;
     }
@@ -62,7 +62,7 @@ export class AdaptiveJitterController {
     this.cleanSeconds += 1;
     if (this.cleanSeconds >= 5 && this.currentTargetMs > 0) {
       this.cleanSeconds = 0;
-      this.currentTargetMs = this.currentTargetMs >= 20 ? 10 : 0;
+      this.currentTargetMs = this.currentTargetMs >= 12 ? 6 : 0;
     }
 
     return this.currentTargetMs;

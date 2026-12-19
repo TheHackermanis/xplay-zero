@@ -1,5 +1,25 @@
 import Foundation
 
+public struct StreamStatsPayload: Codable, Sendable {
+    public let mode: String?
+    public let icePath: String?
+    public let isIpv6: Bool?
+    public let remoteIp: String?
+    public let rttMs: Double?
+    public let jitterMs: Double?
+    public let packetLossPct: Double?
+    public let targetBufferMs: Double?
+    public let actualBufferMs: Double?
+    public let decoder: String?
+    public let decodeTimeMs: Double?
+    public let width: Int?
+    public let height: Int?
+    public let fps: Double?
+    public let bitrateMbps: Double?
+    public let codec: String?
+    public let framesDropped: Int?
+}
+
 public struct CompanionStatusPayload: Codable, Sendable {
     public let reachable: Bool
     public let turboActive: Bool
@@ -14,6 +34,7 @@ public struct CompanionStatusPayload: Codable, Sendable {
     public let wifiSnr: Int?
     public let wifiTxRateMbps: Double?
     public let uptimeSeconds: Int
+    public let streamStats: StreamStatsPayload?
 }
 
 public final class TurboController: @unchecked Sendable {
@@ -27,6 +48,7 @@ public final class TurboController: @unchecked Sendable {
     private var manualTurbo = false
     private var sessionActive = false
     private var lastHeartbeat: Date?
+    private var latestStats: StreamStatsPayload?
     private var watchdogTimer: DispatchSourceTimer?
     private var onStateChange: (@Sendable () -> Void)?
 
@@ -64,7 +86,7 @@ public final class TurboController: @unchecked Sendable {
         notifyChange()
     }
 
-    public func heartbeatSession() {
+    public func heartbeatSession(stats: StreamStatsPayload? = nil) {
         lock.lock()
         if !sessionActive {
             sessionActive = true
@@ -72,6 +94,9 @@ public final class TurboController: @unchecked Sendable {
             applyDesiredStateLocked()
         }
         lastHeartbeat = Date()
+        if let stats {
+            latestStats = stats
+        }
         lock.unlock()
     }
 
@@ -79,6 +104,7 @@ public final class TurboController: @unchecked Sendable {
         lock.lock()
         sessionActive = false
         lastHeartbeat = nil
+        latestStats = nil
         watchdogTimer?.cancel()
         watchdogTimer = nil
         applyDesiredStateLocked()
@@ -90,6 +116,7 @@ public final class TurboController: @unchecked Sendable {
         lock.lock()
         manualTurbo = false
         sessionActive = false
+        latestStats = nil
         watchdogTimer?.cancel()
         watchdogTimer = nil
         awdl.stopSuppressing()
@@ -105,6 +132,7 @@ public final class TurboController: @unchecked Sendable {
         lock.lock()
         let turbo = manualTurbo || sessionActive
         let sess = sessionActive
+        let stats = latestStats
         lock.unlock()
 
         return CompanionStatusPayload(
@@ -120,7 +148,8 @@ public final class TurboController: @unchecked Sendable {
             wifiRssi: iface.rssi,
             wifiSnr: iface.snr,
             wifiTxRateMbps: iface.txRate,
-            uptimeSeconds: Int(Date().timeIntervalSince(startedAt))
+            uptimeSeconds: Int(Date().timeIntervalSince(startedAt)),
+            streamStats: stats
         )
     }
 
@@ -152,6 +181,7 @@ public final class TurboController: @unchecked Sendable {
         if sessionActive, let last = lastHeartbeat, Date().timeIntervalSince(last) > 30 {
             sessionActive = false
             lastHeartbeat = nil
+            latestStats = nil
             watchdogTimer?.cancel()
             watchdogTimer = nil
             applyDesiredStateLocked()
