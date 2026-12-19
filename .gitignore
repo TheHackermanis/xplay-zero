@@ -1,0 +1,8 @@
+.DS_Store
+node_modules/
+extension/node_modules/
+extension/dist/
+macos/.build/
+dist/
+*.log
+.swiftpm/

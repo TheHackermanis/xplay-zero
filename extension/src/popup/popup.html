@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>XPlay Zero</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="header">
+      <div>
+        <h1 class="title">XPlay Zero</h1>
+        <p class="subtitle" id="session-summary">play.xbox.com · Prêt</p>
+      </div>
+      <label class="switch-row">
+        <span>Actif</span>
+        <input type="checkbox" id="cfg-enabled" />
+      </label>
+    </header>
+
+    <section class="section">
+      <h2 class="section-title">Qualité & Codec</h2>
+
+      <label class="row">
+        <span>Remote Play (console)</span>
+        <select id="cfg-remotePlayQuality">
+          <option value="hq_1080p">1080p HQ (Tizen)</option>
+          <option value="native_max">Natif max</option>
+          <option value="standard_1080p">1080p Standard</option>
+        </select>
+      </label>
+
+      <label class="row">
+        <span>Cloud Gaming (xCloud)</span>
+        <select id="cfg-cloudQuality">
+          <option value="native_max">Natif max (1440p si dispo)</option>
+          <option value="hq_1080p">1080p HQ (Tizen)</option>
+          <option value="standard_1080p">1080p Standard</option>
+        </select>
+      </label>
+
+      <label class="row">
+        <span>Profil H.264</span>
+        <select id="cfg-codecProfile">
+          <option value="high">High Profile (64xxxx)</option>
+          <option value="main">Main Profile (4dxxxx)</option>
+          <option value="default">Par défaut</option>
+        </select>
+      </label>
+
+      <label class="row">
+        <span>Bitrate départ (Mbps)</span>
+        <input type="number" id="cfg-startBitrateMbps" min="0" max="100" step="1" />
+      </label>
+
+      <label class="row">
+        <span>Plafond bitrate (0 = illimité)</span>
+        <input type="number" id="cfg-maxBitrateMbps" min="0" max="150" step="5" />
+      </label>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Latence & Réseau</h2>
+
+      <label class="row">
+        <span>Buffer WebRTC</span>
+        <select id="cfg-latencyMode">
+          <option value="adaptive">Adaptatif (0 → 22 ms)</option>
+          <option value="ultra">Ultra (0 ms strict)</option>
+          <option value="stable">Stable (20 ms)</option>
+        </select>
+      </label>
+
+      <label class="row">
+        <span>Région xCloud</span>
+        <select id="cfg-preferredCloudRegion">
+          <option value="auto">Automatique</option>
+        </select>
+      </label>
+
+      <label class="row">
+        <span>Netteté WebGPU CAS</span>
+        <select id="cfg-videoSharpening">
+          <option value="off">Désactivée (0 frame ajoutée)</option>
+          <option value="cas_webgpu">CAS WebGPU actif</option>
+        </select>
+      </label>
+
+      <label class="row">
+        <span>Préférer IPv6</span>
+        <input type="checkbox" id="cfg-preferIpv6" />
+      </label>
+
+      <label class="row">
+        <span>Prioriser ICE direct (P2P)</span>
+        <input type="checkbox" id="cfg-preferDirectIce" />
+      </label>
+
+      <label class="row">
+        <span>Audio basse latence (0 ms)</span>
+        <input type="checkbox" id="cfg-lowLatencyAudio" />
+      </label>
+
+      <label class="row">
+        <span>Empêcher pause si fenêtre inactive</span>
+        <input type="checkbox" id="cfg-preventBlurPause" />
+      </label>
+
+      <label class="row">
+        <span>Afficher HUD télémétrie (Ctrl+Shift+X)</span>
+        <input type="checkbox" id="cfg-showHud" />
+      </label>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title">Companion macOS</h2>
+      <div class="status-line" id="mac-status">Vérification du companion local...</div>
+      <div class="status-line muted" id="mac-wifi">—</div>
+
+      <div class="actions">
+        <button type="button" id="btn-turbo">Activer Turbo Mac</button>
+        <button type="button" id="btn-open-xbox" class="primary">Ouvrir play.xbox.com</button>
+      </div>
+    </section>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
