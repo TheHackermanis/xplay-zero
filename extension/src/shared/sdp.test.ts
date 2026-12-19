@@ -21,33 +21,30 @@ const SAMPLE_SDP = [
 ].join('\r\n');
 
 describe('sdp utilities', () => {
-  it('prioritizes H264 High profile (64xxxx) then Main (4dxxxx) without dropping payload types', () => {
+  it('prioritizes H264 4dxxxx profile when profile is high without dropping payload types', () => {
     const out = reorderH264Profiles(SAMPLE_SDP, 'high');
     const mLine = out.split('\r\n').find((l) => l.startsWith('m=video '));
-    expect(mLine).toBe('m=video 9 UDP/TLS/RTP/SAVPF 100 98 96 97');
+    expect(mLine).toBe('m=video 9 UDP/TLS/RTP/SAVPF 98 96 97 100');
   });
 
-  it('prioritizes H264 Main profile (4dxxxx) when profile is main', () => {
+  it('prioritizes H264 42exxx profile when profile is main', () => {
     const out = reorderH264Profiles(SAMPLE_SDP, 'main');
     const mLine = out.split('\r\n').find((l) => l.startsWith('m=video '));
-    expect(mLine).toBe('m=video 9 UDP/TLS/RTP/SAVPF 98 100 96 97');
+    expect(mLine).toBe('m=video 9 UDP/TLS/RTP/SAVPF 96 97 98 100');
   });
 
-  it('injects x-google-start-bitrate and optional b=AS without duplicating fmtp keys', () => {
-    const once = patchSdpVideoBitrate(SAMPLE_SDP, { startKbps: 25000, maxKbps: 50000 });
+  it('injects and updates b=AS without modifying a=fmtp lines', () => {
+    const once = patchSdpVideoBitrate(SAMPLE_SDP, { maxKbps: 50000 });
     expect(once).toContain('b=AS:50000\r\n');
-    expect(once).toContain('x-google-start-bitrate=25000;x-google-max-bitrate=50000');
+    expect(once).not.toContain('x-google-');
 
-    const twice = patchSdpVideoBitrate(once, { startKbps: 30000, maxKbps: 60000 });
+    const twice = patchSdpVideoBitrate(once, { maxKbps: 60000 });
     expect(twice).toContain('b=AS:60000\r\n');
     expect(twice).not.toContain('b=AS:50000');
-    expect(twice).toContain('x-google-start-bitrate=30000;x-google-max-bitrate=60000');
-    expect(twice).not.toContain('25000');
   });
 
   it('does not insert b=AS when maxKbps is 0 (unlimited)', () => {
-    const out = patchSdpVideoBitrate(SAMPLE_SDP, { startKbps: 25000, maxKbps: 0 });
+    const out = patchSdpVideoBitrate(SAMPLE_SDP, { maxKbps: 0 });
     expect(out).not.toContain('b=AS:');
-    expect(out).toContain('x-google-start-bitrate=25000');
   });
 });

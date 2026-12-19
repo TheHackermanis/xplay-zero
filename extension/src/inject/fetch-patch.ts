@@ -48,12 +48,22 @@ function buildDeviceInfoHeader(osName: string, host: string) {
 
 function rebuildJsonResponse(original: Response, bodyObj: unknown): Response {
   const headers = new Headers(original.headers);
+  headers.delete('content-length');
+  headers.delete('content-encoding');
   headers.set('content-type', 'application/json; charset=utf-8');
-  return new Response(JSON.stringify(bodyObj), {
+  const res = new Response(JSON.stringify(bodyObj), {
     status: original.status,
     statusText: original.statusText,
     headers,
   });
+  if (original.url) {
+    try {
+      Object.defineProperty(res, 'url', { value: original.url });
+    } catch {
+      // Ignore if non-configurable
+    }
+  }
+  return res;
 }
 
 export function installFetchPatch(
@@ -188,6 +198,10 @@ export function installFetchPatch(
 
     // 4. Session /ice: prioritize direct / IPv6 / console local candidates
     if (method === 'GET' && action === 'ice') {
+      const shouldRewriteIce = kind === 'home' ? (cfg.preferDirectIce || cfg.preferIpv6) : cfg.preferIpv6;
+      if (!shouldRewriteIce) {
+        return response;
+      }
       try {
         const text = await response.clone().text();
         if (!text) return response;

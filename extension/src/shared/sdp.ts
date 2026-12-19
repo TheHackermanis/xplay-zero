@@ -60,113 +60,58 @@ export function reorderH264Profiles(sdp: string, profile: CodecProfile): string 
   const header = mParts.slice(0, 3);
   const payloadTypes = mParts.slice(3);
 
-  const highPts: string[] = [];
-  const mainPts: string[] = [];
-  const otherH264Pts: string[] = [];
-  const nonH264Pts: string[] = [];
+  const preferredPrefix = profile === 'high' ? '4d' : '42e';
+  const preferredPts: string[] = [];
+  const remainingPts: string[] = [];
 
   for (const pt of payloadTypes) {
     const profileId = profiles.get(pt);
-    if (!profileId) {
-      nonH264Pts.push(pt);
-    } else if (profileId.startsWith('64')) {
-      highPts.push(pt);
-    } else if (profileId.startsWith('4d')) {
-      mainPts.push(pt);
+    if (profileId && profileId.startsWith(preferredPrefix)) {
+      preferredPts.push(pt);
     } else {
-      otherH264Pts.push(pt);
+      remainingPts.push(pt);
     }
   }
 
-  let ordered: string[];
-  if (profile === 'high') {
-    ordered = [...highPts, ...mainPts, ...otherH264Pts, ...nonH264Pts];
-  } else {
-    ordered = [...mainPts, ...highPts, ...otherH264Pts, ...nonH264Pts];
-  }
+  if (preferredPts.length === 0) return sdp;
 
-  lines[range.start] = [...header, ...ordered].join(' ');
+  lines[range.start] = [...header, ...preferredPts, ...remainingPts].join(' ');
   return lines.join(eol);
 }
 
 export interface BitratePatchOptions {
   maxKbps?: number;
-  startKbps?: number;
-  minKbps?: number;
-}
-
-function upsertFmtpParams(fmtpBody: string, params: Array<[string, number]>): string {
-  let parts = fmtpBody
-    .split(';')
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0);
-
-  for (const [key, value] of params) {
-    parts = parts.filter((p) => !p.toLowerCase().startsWith(`${key.toLowerCase()}=`));
-    parts.push(`${key}=${value}`);
-  }
-
-  return parts.join(';');
 }
 
 export function patchSdpVideoBitrate(sdp: string, opts: BitratePatchOptions): string {
   if (!sdp) return sdp;
 
   const maxKbps = opts.maxKbps && opts.maxKbps > 0 ? Math.round(opts.maxKbps) : 0;
-  const startKbps = opts.startKbps && opts.startKbps > 0 ? Math.round(opts.startKbps) : 0;
-  const minKbps = opts.minKbps && opts.minKbps > 0 ? Math.round(opts.minKbps) : 0;
-
-  if (!maxKbps && !startKbps && !minKbps) return sdp;
+  if (!maxKbps) return sdp;
 
   const { lines, eol } = splitSdpLines(sdp);
   const range = findVideoSectionRange(lines);
   if (!range) return sdp;
 
-  if (maxKbps > 0) {
-    const bLine = `b=AS:${maxKbps}`;
-    let existingBIndex = -1;
-    let cLineIndex = -1;
+  const bLine = `b=AS:${maxKbps}`;
+  let existingBIndex = -1;
+  let cLineIndex = -1;
 
-    for (let i = range.start + 1; i < range.end; i++) {
-      if (lines[i].startsWith('b=AS:')) {
-        existingBIndex = i;
-        break;
-      }
-      if (lines[i].startsWith('c=')) {
-        cLineIndex = i;
-      }
+  for (let i = range.start + 1; i < range.end; i++) {
+    if (lines[i].startsWith('b=AS:')) {
+      existingBIndex = i;
+      break;
     }
-
-    if (existingBIndex !== -1) {
-      lines[existingBIndex] = bLine;
-    } else {
-      const insertAt = cLineIndex !== -1 ? cLineIndex + 1 : range.start + 1;
-      lines.splice(insertAt, 0, bLine);
-      range.end += 1;
+    if (lines[i].startsWith('c=')) {
+      cLineIndex = i;
     }
   }
 
-  const xGoogleParams: Array<[string, number]> = [];
-  if (startKbps > 0) xGoogleParams.push(['x-google-start-bitrate', startKbps]);
-  if (minKbps > 0) xGoogleParams.push(['x-google-min-bitrate', minKbps]);
-  if (maxKbps > 0) xGoogleParams.push(['x-google-max-bitrate', maxKbps]);
-
-  if (xGoogleParams.length > 0) {
-    const videoLines = lines.slice(range.start, range.end);
-    const h264Pts = new Set<string>();
-    for (const line of videoLines) {
-      const match = /^a=rtpmap:(\d+)\s+H264\//i.exec(line);
-      if (match) h264Pts.add(match[1]);
-    }
-
-    for (let i = range.start + 1; i < range.end; i++) {
-      const fmtpMatch = /^a=fmtp:(\d+)\s+(.*)$/.exec(lines[i]);
-      if (!fmtpMatch) continue;
-      const pt = fmtpMatch[1];
-      if (!h264Pts.has(pt)) continue;
-      const updated = upsertFmtpParams(fmtpMatch[2], xGoogleParams);
-      lines[i] = `a=fmtp:${pt} ${updated}`;
-    }
+  if (existingBIndex !== -1) {
+    lines[existingBIndex] = bLine;
+  } else {
+    const insertAt = cLineIndex !== -1 ? cLineIndex + 1 : range.start + 1;
+    lines.splice(insertAt, 0, bLine);
   }
 
   return lines.join(eol);

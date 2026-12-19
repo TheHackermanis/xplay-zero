@@ -95,9 +95,21 @@ describe('installFetchPatch', () => {
       ]),
     };
 
+    const origIceRes = new Response(JSON.stringify(icePayload), {
+      status: 200,
+      headers: {
+        'content-encoding': 'gzip',
+        'content-length': '999',
+        'content-type': 'application/json',
+      },
+    });
+    Object.defineProperty(origIceRes, 'url', {
+      value: 'https://xhome.gssv-play-prod.xboxlive.com/v5/sessions/home/id1/ice',
+    });
+
     nativeFetchMock
       .mockResolvedValueOnce(new Response(JSON.stringify(configPayload), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(icePayload), { status: 200 }));
+      .mockResolvedValueOnce(origIceRes);
 
     const cfgRes = await window.fetch('https://xhome.gssv-play-prod.xboxlive.com/v5/sessions/home/id1/configuration');
     const cfgJson = await cfgRes.json();
@@ -107,9 +119,13 @@ describe('installFetchPatch', () => {
     expect(overrides.nqiConfiguration.consecutiveBadIntervalsForTrigger).toBe(20);
 
     const iceRes = await window.fetch('https://xhome.gssv-play-prod.xboxlive.com/v5/sessions/home/id1/ice');
+    expect(iceRes.headers.get('content-encoding')).toBeNull();
+    expect(iceRes.headers.get('content-length')).toBeNull();
+    expect(iceRes.url).toBe('https://xhome.gssv-play-prod.xboxlive.com/v5/sessions/home/id1/ice');
     const iceJson = await iceRes.json();
-    const candidates = JSON.parse(iceJson.exchangeResponse) as Array<{ candidate: string }>;
+    const candidates = JSON.parse(iceJson.exchangeResponse) as Array<{ candidate: string; sdpMLineIndex: unknown }>;
     expect(candidates[0].candidate).toContain('192.168.1.40 5050 typ host');
+    expect(candidates[0].sdpMLineIndex).toBe(0);
     expect(candidates[1].candidate).toContain('192.168.1.40 9002 typ host');
     expect(candidates[2].candidate).toContain('typ relay');
   });

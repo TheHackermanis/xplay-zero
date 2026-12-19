@@ -28,6 +28,8 @@ describe('ice utilities', () => {
     });
 
     expect(out[0].candidate).toContain('2a01:e0a:1::2 9002 typ host');
+    expect(typeof out[0].sdpMLineIndex).toBe('number');
+    expect(out[0].sdpMLineIndex).toBe(0);
     expect(out[1].candidate).toContain('192.168.1.40 9002 typ host');
     expect(out[out.length - 2].candidate).toContain('typ relay');
     expect(out[out.length - 1].candidate).toBe('a=end-of-candidates');

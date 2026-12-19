@@ -50,7 +50,7 @@ function bindInputs(): void {
     });
   }
 
-  const numbers: Array<keyof XPlayConfig> = ['startBitrateMbps', 'maxBitrateMbps'];
+  const numbers: Array<keyof XPlayConfig> = ['maxBitrateMbps'];
   for (const key of numbers) {
     const input = $(`cfg-${key}`) as HTMLInputElement;
     input.value = String(config[key]);

@@ -30,19 +30,18 @@ function applyReceiverTargets(pc: RTCPeerConnection, targetMs: number): void {
   }
 }
 
-function patchDescription<T extends RTCLocalSessionDescriptionInit | RTCSessionDescriptionInit>(
-  desc: T | undefined,
+function patchLocalDescription(
+  desc: RTCLocalSessionDescriptionInit,
   cfg: XPlayConfig,
-): T | undefined {
-  if (!desc || !desc.sdp || !cfg.enabled) return desc;
+): RTCLocalSessionDescriptionInit {
+  if (!desc.sdp || !cfg.enabled) return desc;
 
   let sdp = reorderH264Profiles(desc.sdp, cfg.codecProfile);
   sdp = patchSdpVideoBitrate(sdp, {
-    startKbps: cfg.startBitrateMbps > 0 ? cfg.startBitrateMbps * 1000 : 0,
     maxKbps: cfg.maxBitrateMbps > 0 ? cfg.maxBitrateMbps * 1000 : 0,
   });
 
-  return { ...desc, sdp };
+  return { type: desc.type, sdp };
 }
 
 export function installWebRtcPatch(callbacks: WebRtcCallbacks): {
@@ -74,6 +73,7 @@ export function installWebRtcPatch(callbacks: WebRtcCallbacks): {
     activePc = pc;
     jitterCtrl.setMode(callbacks.getConfig().latencyMode);
     applyReceiverTargets(pc, jitterCtrl.getTargetMs());
+    console.info(`[XPlay Zero] Session monitoring started (jitterTarget=${jitterCtrl.getTargetMs()}ms)`);
     callbacks.onSessionState(true);
 
     let prevBytes = 0;
@@ -215,36 +215,24 @@ export function installWebRtcPatch(callbacks: WebRtcCallbacks): {
     description?: RTCLocalSessionDescriptionInit,
   ) => Promise<void>;
   NativePeerConnection.prototype.setLocalDescription = async function (
+    this: RTCPeerConnection,
     description?: RTCLocalSessionDescriptionInit,
   ) {
     const cfg = callbacks.getConfig();
-    if (!cfg.enabled || !description?.sdp) {
-      return nativeSetLocalDescription.call(this, description);
+    if (arguments.length === 0 || !cfg.enabled || !description?.sdp) {
+      return nativeSetLocalDescription.apply(this, arguments as unknown as [RTCLocalSessionDescriptionInit?]);
     }
-    const patched = patchDescription(description, cfg);
+    const patched = patchLocalDescription(description, cfg);
+    console.info(`[XPlay Zero] Patched local SDP (profile=${cfg.codecProfile}, maxMbps=${cfg.maxBitrateMbps})`);
     try {
-      return await nativeSetLocalDescription.call(this, patched);
-    } catch {
-      return nativeSetLocalDescription.call(this, description);
-    }
-  };
-
-  const nativeSetRemoteDescription = NativePeerConnection.prototype.setRemoteDescription as (
-    this: RTCPeerConnection,
-    description: RTCSessionDescriptionInit,
-  ) => Promise<void>;
-  NativePeerConnection.prototype.setRemoteDescription = async function (
-    description: RTCSessionDescriptionInit,
-  ) {
-    const cfg = callbacks.getConfig();
-    if (!cfg.enabled || !description?.sdp) {
-      return nativeSetRemoteDescription.call(this, description);
-    }
-    const patched = patchDescription(description, cfg) as RTCSessionDescriptionInit;
-    try {
-      return await nativeSetRemoteDescription.call(this, patched);
-    } catch {
-      return nativeSetRemoteDescription.call(this, description);
+      const res = await nativeSetLocalDescription.call(this, patched);
+      if (patched.sdp?.includes('m=video')) {
+        startMonitoring(this);
+      }
+      return res;
+    } catch (err) {
+      console.warn('[XPlay Zero] Patched SDP rejected, falling back to native SDP:', err);
+      return nativeSetLocalDescription.call(this, { type: description.type, sdp: description.sdp });
     }
   };
 
@@ -291,15 +279,13 @@ export function installWebRtcPatch(callbacks: WebRtcCallbacks): {
 
     pc.addEventListener('connectionstatechange', () => {
       if (pc.connectionState === 'connected') {
+        console.info('[XPlay Zero] RTCPeerConnection connected');
         startMonitoring(pc);
       } else if (
         pc.connectionState === 'closed' ||
-        pc.connectionState === 'failed' ||
-        pc.connectionState === 'disconnected'
+        pc.connectionState === 'failed'
       ) {
-        if (pc.connectionState !== 'disconnected') {
-          stopMonitoring();
-        }
+        stopMonitoring();
       }
     });
 

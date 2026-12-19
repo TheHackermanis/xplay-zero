@@ -124,14 +124,18 @@ export function optimizeIceCandidates(
   const out: IceCandidateEntry[] = [];
   let foundation = 1;
 
+  const newCandidate = (candidate: string, sdpMLineIndex: string | number = 0, sdpMid = '0', messageType = 'iceCandidate'): IceCandidateEntry => ({
+    candidate,
+    messageType,
+    sdpMLineIndex: typeof sdpMLineIndex === 'number' ? sdpMLineIndex : Number(sdpMLineIndex) || 0,
+    sdpMid,
+  });
+
   for (const c of parsed) {
     const priority = c.isRelay ? Math.max(1, 1000 - foundation) : Math.max(1000, 2130706431 - foundation * 10);
-    out.push({
-      candidate: `a=candidate:${foundation} ${c.component} UDP ${priority} ${c.ip} ${c.port} ${c.rest}`,
-      messageType: 'iceCandidate',
-      sdpMLineIndex: '0',
-      sdpMid: '0',
-    });
+    out.push(
+      newCandidate(`a=candidate:${foundation} ${c.component} UDP ${priority} ${c.ip} ${c.port} ${c.rest}`),
+    );
     foundation += 1;
   }
 
@@ -139,12 +143,7 @@ export function optimizeIceCandidates(
     out.push(item);
   }
 
-  out.push({
-    candidate: 'a=end-of-candidates',
-    messageType: 'iceCandidate',
-    sdpMLineIndex: '0',
-    sdpMid: '0',
-  });
+  out.push(newCandidate('a=end-of-candidates'));
 
   return out;
 }

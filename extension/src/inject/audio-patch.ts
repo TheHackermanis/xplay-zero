@@ -9,11 +9,14 @@ export function installAudioPatch(getConfig: () => XPlayConfig): void {
     options?: AudioContextOptions,
   ): AudioContext {
     const cfg = getConfig();
-    const patchedOptions: AudioContextOptions | undefined =
-      cfg.enabled && cfg.lowLatencyAudio
-        ? { ...(options ?? {}), latencyHint: 0 }
-        : options;
-    return new NativeAudioContext(patchedOptions);
+    if (cfg.enabled && cfg.lowLatencyAudio) {
+      try {
+        return new NativeAudioContext({ ...(options ?? {}), latencyHint: 0 });
+      } catch {
+        return new NativeAudioContext(options);
+      }
+    }
+    return new NativeAudioContext(options);
   } as unknown as typeof AudioContext;
 
   WrappedAudioContext.prototype = NativeAudioContext.prototype;
