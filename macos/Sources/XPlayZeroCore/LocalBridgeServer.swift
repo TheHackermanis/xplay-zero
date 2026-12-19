@@ -130,13 +130,14 @@ public final class LocalBridgeServer: @unchecked Sendable {
             }
         }
 
-        guard LocalBridgeServer.isRequestAllowed(host: headers["host"], origin: headers["origin"], port: port) else {
-            sendResponse(fd, status: "403 Forbidden", jsonBody: #"{"error":"forbidden"}"#)
+        let origin = headers["origin"]
+        guard LocalBridgeServer.isRequestAllowed(host: headers["host"], origin: origin, port: port) else {
+            sendResponse(fd, status: "403 Forbidden", jsonBody: #"{"error":"forbidden"}"#, origin: nil)
             return
         }
 
         if method == "OPTIONS" {
-            sendResponse(fd, status: "204 No Content", jsonBody: "")
+            sendResponse(fd, status: "204 No Content", jsonBody: "", origin: origin)
             return
         }
 
@@ -145,57 +146,65 @@ public final class LocalBridgeServer: @unchecked Sendable {
         case ("GET", "/v1/status"):
             if let data = try? encoder.encode(controller.statusPayload()),
                let json = String(data: data, encoding: .utf8) {
-                sendResponse(fd, status: "200 OK", jsonBody: json)
+                sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)
             }
         case ("POST", "/v1/session/start"):
             controller.startSession()
             if let data = try? encoder.encode(controller.statusPayload()),
                let json = String(data: data, encoding: .utf8) {
-                sendResponse(fd, status: "200 OK", jsonBody: json)
+                sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)
             }
         case ("POST", "/v1/session/heartbeat"):
             controller.heartbeatSession()
             if let data = try? encoder.encode(controller.statusPayload()),
                let json = String(data: data, encoding: .utf8) {
-                sendResponse(fd, status: "200 OK", jsonBody: json)
+                sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)
             }
         case ("POST", "/v1/session/stop"):
             controller.stopSession()
             if let data = try? encoder.encode(controller.statusPayload()),
                let json = String(data: data, encoding: .utf8) {
-                sendResponse(fd, status: "200 OK", jsonBody: json)
+                sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)
             }
         case ("POST", "/v1/turbo/toggle"):
             controller.toggleManualTurbo()
             if let data = try? encoder.encode(controller.statusPayload()),
                let json = String(data: data, encoding: .utf8) {
-                sendResponse(fd, status: "200 OK", jsonBody: json)
+                sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)
             }
         case ("POST", "/v1/launch-chrome"):
             let ok = ChromeLauncher.launchPlayXbox()
-            sendResponse(fd, status: ok ? "200 OK" : "500 Internal Server Error", jsonBody: #"{"launched":\#(ok)}"#)
+            sendResponse(fd, status: ok ? "200 OK" : "500 Internal Server Error", jsonBody: #"{"launched":\#(ok)}"#, origin: origin)
         case ("GET", "/v1/doctor"):
             let report = NetworkDoctor.runFullDiagnostic()
             if let data = try? encoder.encode(report),
                let json = String(data: data, encoding: .utf8) {
-                sendResponse(fd, status: "200 OK", jsonBody: json)
+                sendResponse(fd, status: "200 OK", jsonBody: json, origin: origin)
             }
         default:
-            sendResponse(fd, status: "404 Not Found", jsonBody: #"{"error":"not_found"}"#)
+            sendResponse(fd, status: "404 Not Found", jsonBody: #"{"error":"not_found"}"#, origin: origin)
         }
     }
 
-    private func sendResponse(_ fd: Int32, status: String, jsonBody: String) {
+    private func sendResponse(_ fd: Int32, status: String, jsonBody: String, origin: String?) {
         let bodyBytes = Array(jsonBody.utf8)
-        let header = [
+        var headerLines = [
             "HTTP/1.1 \(status)",
             "Content-Type: application/json; charset=utf-8",
             "Content-Length: \(bodyBytes.count)",
             "Cache-Control: no-store",
             "Connection: close",
-            "",
-            "",
-        ].joined(separator: "\r\n")
+        ]
+        if let origin = origin?.trimmingCharacters(in: .whitespacesAndNewlines), !origin.isEmpty {
+            headerLines.append("Access-Control-Allow-Origin: \(origin)")
+            headerLines.append("Access-Control-Allow-Methods: GET, POST, OPTIONS")
+            headerLines.append("Access-Control-Allow-Headers: Content-Type")
+            headerLines.append("Vary: Origin")
+        }
+        headerLines.append("")
+        headerLines.append("")
+
+        let header = headerLines.joined(separator: "\r\n")
 
         var packet = Array(header.utf8)
         packet.append(contentsOf: bodyBytes)

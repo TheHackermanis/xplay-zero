@@ -34,22 +34,35 @@ public final class AWDLController: @unchecked Sendable {
         return false
     }
 
+    private static let permLock = NSLock()
+    private static var cachedPermResult: (value: Bool, timestamp: Date)?
+
     public static func hasPasswordlessPermissions() -> Bool {
-        if FileManager.default.fileExists(atPath: "/etc/sudoers.d/xplay-zero") {
-            let proc = Process()
-            proc.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
-            proc.arguments = ["-n", "-l", "/sbin/ifconfig", "awdl0", "down"]
-            proc.standardOutput = Pipe()
-            proc.standardError = Pipe()
-            do {
-                try proc.run()
-                proc.waitUntilExit()
-                return proc.terminationStatus == 0
-            } catch {
-                return false
-            }
+        permLock.lock()
+        if let cached = cachedPermResult, Date().timeIntervalSince(cached.timestamp) < 15 {
+            permLock.unlock()
+            return cached.value
         }
-        return false
+        permLock.unlock()
+
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
+        proc.arguments = ["-n", "-l", "/sbin/ifconfig", "awdl0", "down"]
+        proc.standardOutput = Pipe()
+        proc.standardError = Pipe()
+        var ok = false
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            ok = proc.terminationStatus == 0
+        } catch {
+            ok = false
+        }
+
+        permLock.lock()
+        cachedPermResult = (ok, Date())
+        permLock.unlock()
+        return ok
     }
 
     public var isSuppressing: Bool {
@@ -76,9 +89,11 @@ public final class AWDLController: @unchecked Sendable {
         queue.sync {
             guard suppressing else { return }
             suppressing = false
-            readSource?.cancel()
-            readSource = nil
-            if routeFd >= 0 {
+            if let source = readSource {
+                source.cancel()
+                readSource = nil
+                routeFd = -1
+            } else if routeFd >= 0 {
                 close(routeFd)
                 routeFd = -1
             }
